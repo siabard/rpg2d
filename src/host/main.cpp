@@ -111,11 +111,14 @@ int main(int argc, char **argv)
     }
     SDL_Window *win = SDL_CreateWindow("retro", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
                                        FB_W * SCALE, FB_H * SCALE,
-                                       SDL_WINDOW_ALLOW_HIGHDPI);   // macOS Retina에서 UI가 선명하게
+                                       SDL_WINDOW_ALLOW_HIGHDPI |   // macOS Retina에서 UI가 선명하게
+                                       SDL_WINDOW_RESIZABLE);
+    if (win) SDL_SetWindowMinimumSize(win, FB_W, FB_H);   // 1배율 아래로 줄지 않게
     // vsync는 힌트로 요청한다: 지원하지 않는 드라이버에서도 렌더러 생성이 실패하지 않는다.
     // 스모크 테스트(--frames)는 속도 제한 없이 돌린다 (dummy 드라이버도 vsync를 흉내 내 느려짐).
     if (max_frames < 0) SDL_SetHint(SDL_HINT_RENDER_VSYNC, "1");
     SDL_Renderer *ren = win ? SDL_CreateRenderer(win, -1, 0) : nullptr;
+    SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "nearest");  // 확대 시 픽셀이 번지지 않게
     SDL_Texture *tex = ren ? SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888,
                                                SDL_TEXTUREACCESS_STREAMING, FB_W, FB_H)
                            : nullptr;
@@ -165,6 +168,16 @@ int main(int argc, char **argv)
             if (e.type == SDL_QUIT) running = false;
             if (ImGui::GetIO().WantCaptureKeyboard) continue;   // UI 입력 중이면 게임에 넘기지 않음
             if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_F1) show_demo = !show_demo;
+            // 전체 화면 전환 (데스크톱 해상도 그대로, 모드 변경 없음):
+            // F11, Alt+Enter, Ctrl+Cmd+F (macOS 표준. macOS는 F11을 "데스크탑 보기"로 가로챈다)
+            if (e.type == SDL_KEYDOWN && !e.key.repeat &&
+                (e.key.keysym.sym == SDLK_F11 ||
+                 (e.key.keysym.sym == SDLK_RETURN && (e.key.keysym.mod & KMOD_ALT)) ||
+                 (e.key.keysym.sym == SDLK_f && (e.key.keysym.mod & KMOD_CTRL) &&
+                  (e.key.keysym.mod & KMOD_GUI)))) {
+                const bool fullscreen = SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN_DESKTOP;
+                SDL_SetWindowFullscreen(win, fullscreen ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP);
+            }
             // R: 상태 초기화 (State 구조체를 바꾼 뒤에 사용)
             if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_r) mem.initialized = 0;
             if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_ESCAPE) running = false;
@@ -208,11 +221,18 @@ int main(int argc, char **argv)
 #endif
         ImGui::Render();
 
-        // Retina 등에서 렌더러 해상도가 창 크기보다 클 때 좌표계를 창 크기에 맞춤
-        const ImGuiIO &io = ImGui::GetIO();
-        SDL_RenderSetScale(ren, io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
+        // 게임 화면: 출력(실제 픽셀, Retina 포함)에 들어가는 최대 정수 배율로 가운데에 놓고
+        // 남는 부분은 검은 레터박스로 둔다. 렌더러 스케일은 1로 두고 픽셀 좌표로 계산한다.
+        // ImGui 백엔드는 렌더러 스케일이 1이면 DisplayFramebufferScale을 스스로 적용한다.
+        int out_w = FB_W, out_h = FB_H;
+        SDL_GetRendererOutputSize(ren, &out_w, &out_h);
+        int scale = out_w / FB_W < out_h / FB_H ? out_w / FB_W : out_h / FB_H;
+        if (scale < 1) scale = 1;
+        const SDL_Rect dst = { (out_w - FB_W * scale) / 2, (out_h - FB_H * scale) / 2,
+                               FB_W * scale, FB_H * scale };
+        SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
         SDL_RenderClear(ren);
-        SDL_RenderCopy(ren, tex, nullptr, nullptr);         // 게임 화면
+        SDL_RenderCopy(ren, tex, nullptr, &dst);
         ImGui_ImplSDLRenderer2_RenderDrawData(ImGui::GetDrawData(), ren);  // 그 위에 UI
         SDL_RenderPresent(ren);
         // vsync가 없거나 창이 숨겨져 present가 기다리지 않으면 60fps로 제한한다.

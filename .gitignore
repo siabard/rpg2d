@@ -9,6 +9,7 @@ CMakeUserPresets.json
 
 # 에디터/도구
 .cache/
+.ccls-cache/
 .vscode/
 .idea/
 *.swp
