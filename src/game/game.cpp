@@ -1,16 +1,42 @@
 // 게임 로직 모듈. 개발 중에는 .so로 빌드되어 실행 중에 교체된다.
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
+#include <type_traits>
 
 #include "module_api.h"
 #include "imgui.h"
 
 namespace {
 
+// permanent 맨 앞의 레이아웃 헤더. 리로드한 모듈의 State 레이아웃이 저장된 것과 다르면
+// 이전 메모리를 새 레이아웃으로 잘못 읽지 않도록 자동으로 초기화한다.
+// 필드를 추가하면 size로 자동 감지된다. 크기가 같은 변경(순서 바꾸기 등)은 STATE_VERSION을 올린다.
+constexpr uint32_t STATE_MAGIC = 0x52504732u;   // 'RPG2'
+constexpr uint32_t STATE_VERSION = 1;
+
 struct State {
+    uint32_t magic, version, size;
     float x, y;
     uint32_t frame;
 };
+static_assert(std::is_trivially_copyable<State>::value,
+              "permanent에는 포인터나 가상 함수가 없는 순수 데이터만 둔다 (docs/MEMORY.md)");
+
+bool state_layout_matches(const State *s)
+{
+    return s->magic == STATE_MAGIC && s->version == STATE_VERSION && s->size == sizeof(State);
+}
+
+void init_state(State *s)
+{
+    *s = State{};
+    s->magic = STATE_MAGIC;
+    s->version = STATE_VERSION;
+    s->size = sizeof(State);
+    s->x = 160.0f;
+    s->y = 120.0f;
+}
 
 void update(GameMemory *mem, const GameInput *in, float dt)
 {
@@ -19,10 +45,10 @@ void update(GameMemory *mem, const GameInput *in, float dt)
     ImGui::SetCurrentContext(static_cast<ImGuiContext *>(mem->imgui_ctx));
 
     State *s = static_cast<State *>(mem->permanent);
-    if (!mem->initialized) {
-        s->x = 160.0f;
-        s->y = 120.0f;
-        s->frame = 0;
+    if (!mem->initialized || !state_layout_matches(s)) {
+        if (mem->initialized)
+            std::fprintf(stderr, "[game] State 레이아웃이 바뀌어 상태를 초기화합니다\n");
+        init_state(s);
         mem->initialized = 1;
     }
 

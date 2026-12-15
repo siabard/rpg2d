@@ -193,7 +193,7 @@ int main(int argc, char **argv)
                 const bool fullscreen = SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN_DESKTOP;
                 SDL_SetWindowFullscreen(win, fullscreen ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP);
             }
-            // R: 상태 초기화 (State 구조체를 바꾼 뒤에 사용)
+            // R: 상태 초기화 (State 레이아웃 변경은 게임 모듈이 자동 감지한다. docs/MEMORY.md §5.4)
             if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_r) mem.initialized = 0;
             if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_ESCAPE) running = false;
         }
