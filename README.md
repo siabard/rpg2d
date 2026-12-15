@@ -139,6 +139,10 @@ cmake --workflow --preset release    # 배포 빌드
 
 자세한 규칙은 [`AGENTS.md`](AGENTS.md)에 있습니다.
 
+## 문서
+
+- [`MEMORY.md`](MEMORY.md): 메모리 영역 배치와 에셋(폰트, 스프라이트, 음향) 관리 설계. 리로드 때 유지되는 것과 무효가 되는 것, 권장 구조, 구현 전에 정할 항목을 정리했습니다.
+
 ## 라이선스
 
 [MIT](LICENSE)
