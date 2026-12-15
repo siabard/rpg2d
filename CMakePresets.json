@@ -1,0 +1,102 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${hostSystemName}/${presetName}"
+    },
+    {
+      "name": "dev",
+      "inherits": "base",
+      "displayName": "개발: 디버그 + 새니타이저 + 핫리로드 + ImGui 데모",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "HOT_RELOAD": "ON",
+        "IMGUI_DEMO": "ON",
+        "LINK_COMPILE_COMMANDS": "ON",
+        "CMAKE_C_FLAGS": "-fsanitize=address,undefined -fno-omit-frame-pointer",
+        "CMAKE_CXX_FLAGS": "-fsanitize=address,undefined -fno-omit-frame-pointer"
+      }
+    },
+    {
+      "name": "profile",
+      "inherits": "base",
+      "displayName": "성능 측정: 최적화 + 디버그 정보 + 핫리로드",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "HOT_RELOAD": "ON",
+        "IMGUI_DEMO": "ON"
+      }
+    },
+    {
+      "name": "dev-fetch",
+      "inherits": "dev",
+      "displayName": "개발 (SDL2를 소스로 빌드: 두 OS의 SDL 버전을 똑같이 맞출 때)",
+      "cacheVariables": { "FETCH_SDL2": "ON" }
+    },
+    {
+      "name": "release",
+      "inherits": "base",
+      "displayName": "배포: 최적화 + 단일 실행 파일",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "HOT_RELOAD": "OFF",
+        "IMGUI_DEMO": "OFF",
+        "CMAKE_UNITY_BUILD": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "dev",       "configurePreset": "dev" },
+    { "name": "dev-fetch", "configurePreset": "dev-fetch" },
+    { "name": "profile", "configurePreset": "profile" },
+    { "name": "release", "configurePreset": "release" }
+  ],
+  "testPresets": [
+    {
+      "name": "dev",
+      "configurePreset": "dev",
+      "output": { "outputOnFailure": true },
+      "environment": { "ASAN_OPTIONS": "detect_leaks=0" }
+    },
+    {
+      "name": "dev-fetch",
+      "inherits": "dev",
+      "configurePreset": "dev-fetch"
+    },
+    {
+      "name": "release",
+      "configurePreset": "release",
+      "output": { "outputOnFailure": true }
+    }
+  ],
+  "workflowPresets": [
+    {
+      "name": "dev",
+      "steps": [
+        { "type": "configure", "name": "dev" },
+        { "type": "build",     "name": "dev" },
+        { "type": "test",      "name": "dev" }
+      ]
+    },
+    {
+      "name": "dev-fetch",
+      "steps": [
+        { "type": "configure", "name": "dev-fetch" },
+        { "type": "build",     "name": "dev-fetch" },
+        { "type": "test",      "name": "dev-fetch" }
+      ]
+    },
+    {
+      "name": "release",
+      "steps": [
+        { "type": "configure", "name": "release" },
+        { "type": "build",     "name": "release" },
+        { "type": "test",      "name": "release" }
+      ]
+    }
+  ]
+}

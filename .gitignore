@@ -1,0 +1,17 @@
+# 빌드 결과 (build/<OS>/<프리셋>/)
+build/
+
+# LINK_COMPILE_COMMANDS 가 만드는 심볼릭 링크 (빌드 디렉터리를 가리킴)
+compile_commands.json
+
+# 개인용 CMake 프리셋
+CMakeUserPresets.json
+
+# 에디터/도구
+.cache/
+.vscode/
+.idea/
+*.swp
+
+# macOS
+.DS_Store
