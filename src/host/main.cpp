@@ -1,5 +1,6 @@
 // 호스트: 창, 입력, 메모리, 화면 출력, 모듈 리로드만 담당한다.
 #include <SDL.h>
+#include <cerrno>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -98,10 +99,22 @@ bool load_module(Module &m)
 
 int main(int argc, char **argv)
 {
-    // --frames N : N프레임 후 종료 (창 없는 스모크 테스트용)
-    long max_frames = -1;
-    for (int i = 1; i + 1 < argc; ++i)
-        if (std::strcmp(argv[i], "--frames") == 0) max_frames = std::atol(argv[i + 1]);
+    // --frames N : N프레임 후 종료 (창 없는 스모크 테스트용). N은 0 이상의 정수.
+    // 지정하지 않으면 -1 = 제한 없음.
+    long long max_frames = -1;
+    for (int i = 1; i < argc; ++i) {
+        if (std::strcmp(argv[i], "--frames") != 0) continue;
+        const char *arg = i + 1 < argc ? argv[++i] : nullptr;
+        char *end = nullptr;
+        errno = 0;
+        const long long n = arg ? std::strtoll(arg, &end, 10) : -1;
+        if (!arg || end == arg || *end != '\0' || errno == ERANGE || n < 0) {
+            std::fprintf(stderr, "--frames: 0 이상의 정수가 필요합니다 (받은 값: %s)\n",
+                         arg ? arg : "없음");
+            return 2;
+        }
+        max_frames = n;
+    }
 
     const int FB_W = 320, FB_H = 240, SCALE = 2;
 
@@ -161,7 +174,9 @@ int main(int argc, char **argv)
     const double freq = static_cast<double>(SDL_GetPerformanceFrequency());
     bool running = true;
 
-    for (long frame = 0; running && frame != max_frames; ++frame) {
+    // 카운터는 모든 플랫폼에서 64비트(long long)라 오버플로우에 닿지 않는다.
+    // (Windows와 32비트 Linux는 long이 32비트)
+    for (long long frame = 0; running && (max_frames < 0 || frame < max_frames); ++frame) {
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
             ImGui_ImplSDL2_ProcessEvent(&e);
